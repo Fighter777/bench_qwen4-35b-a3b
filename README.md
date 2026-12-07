@@ -26,25 +26,7 @@ Ces mesures proviennent de recettes distinctes : le profil 128K obtient 101/102 
 
 Les tests cognitifs comparent les mêmes 102 questions sans RAG ni outil, température 0, seed 42, top_p=1, top_k=0, min_p=0. En Low, le budget total est de 2 048 tokens, dont un budget de raisonnement demandé de 1 600. Ce dernier n'est pas confirmé indépendamment par les compteurs du moteur. La VRAM globale inclut les autres usages graphiques.
 
-```mermaid
-flowchart TD
-    A["Corpus et réponses attendues"] --> B["Banc de test / API"]
-    B --> C["llama.cpp · Qwen4"]
-    C --> D["GPU · poids, caches KV, QSA, MTP"]
-    C --> E["RAM · Engram"]
-    C --> F["Réponses et timings"]
-    F --> G["Correcteurs déterministes"]
-    D --> H["Télémétrie mémoire"]
-    E --> H
-    G --> I["Comparaison appariée des profils"]
-    H --> I
-    classDef model fill:#dbeafe,stroke:#2563eb,color:#172554
-    classDef mem fill:#dcfce7,stroke:#16a34a,color:#14532d
-    classDef result fill:#f3e8ff,stroke:#9333ea,color:#581c87
-    class B,C model
-    class D,E,H mem
-    class G,I result
-```
+![Banc de test Qwen4](assets/protocole.svg)
 
 ## 2. Débit initial et coexistence avec E5
 
@@ -76,13 +58,7 @@ Le corpus comprend arithmétique, Python, calcul informatique, logique, algorith
 | Qwen4 Q4_K_M Low | 100/102 | 100/102 | 101/102 |
 | **Qwen4 IQ4_XS Low + MTP** | **101/102** | **102/102** | **102/102** |
 
-```mermaid
-xychart-beta
-    title "Exactitude officielle — 102 questions"
-    x-axis ["3.8 Off", "XS Off", "KM Off", "XS Low", "KM Low", "XS Low MTP"]
-    y-axis "Réponses conformes" 0 --> 102
-    bar [86,77,82,98,100,101]
-```
+![Scores cognitifs comparés](assets/exactitude-cognitive.svg)
 
 En mode Off, le modèle a notamment répondu 55 au calcul Python sum(x*x for x in range(1,5)), dont le résultat est 30. La décomposition du problème et le raisonnement Low ont corrigé ce cas sur IQ4_XS. Le changement de quantification corrige certaines erreurs mais en introduit d'autres.
 
@@ -120,14 +96,7 @@ Même corpus, même quantification IQ4_XS, contexte 16K, E5 arrêté.
 | Recherche dichotomique | 107,57 t/s | 139,19 t/s | 16,83 / 13,42 s |
 | Correction de fusion stable | 107,60 t/s | 138,74 t/s | 17,44 / 13,30 s |
 
-```mermaid
-xychart-beta
-    title "Génération sans et avec MTP"
-    x-axis ["Off court", "Low cognitif", "Dev 1", "Dev 2", "Dev 3"]
-    y-axis "Tokens/s" 0 --> 150
-    bar [110.04,102.89,107.67,107.57,107.60]
-    bar [132.48,122.81,139.51,139.19,138.74]
-```
+![Débits sans et avec MTP](assets/debit-mtp.svg)
 
 Première série : sans MTP ; deuxième série : avec MTP.
 
@@ -146,14 +115,7 @@ Corpus de 22 cas sur 20 images : OCR, code, interface, électronique, graphiques
 | Qwen4 IQ4_XS Low | 17/22 | 19/22 |
 | Qwen4 IQ4_XS Low + MTP | 18/22 | 19/22 |
 
-```mermaid
-xychart-beta
-    title "Vision — scores sur 22"
-    x-axis ["3.8 Off","4 Off","4 Low","4 Low MTP"]
-    y-axis "Cas réussis" 0 --> 22
-    bar [6,1,17,18]
-    bar [18,18,19,19]
-```
+![Scores de vision](assets/vision.svg)
 
 Première série : score officiel ; deuxième série : score sémantique.
 
@@ -165,28 +127,7 @@ L'intégration de image_url au routeur Agentic RAG reste à réaliser. Cette rec
 
 Les métadonnées du modèle déclarent n_ctx_train = 1 048 576. Cette limite native n'est pas équivalente à une capacité matériellement validée.
 
-```mermaid
-flowchart TD
-    T["Architecture hybride du modèle"] --> D["Gated DeltaNet"]
-    T --> Q["Qwen Sparse Attention"]
-    D --> R["État récurrent"]
-    Q --> K["Cache KV principal"]
-    Q --> I["Cache indexeur QSA"]
-    M["Tête MTP intégrée"] --> MK["Cache KV MTP"]
-    M --> MI["Cache QSA MTP"]
-    K --> P["Quantification des caches"]
-    I --> P
-    MK --> P
-    MI --> P
-    P --> G["Placement GPU prioritaire"]
-    P -.-> H["Placement RAM · débit dégradé"]
-    classDef recur fill:#dcfce7,stroke:#16a34a,color:#14532d
-    classDef attn fill:#dbeafe,stroke:#2563eb,color:#172554
-    classDef mtp fill:#f3e8ff,stroke:#9333ea,color:#581c87
-    class D,R recur
-    class Q,K,I attn
-    class M,MK,MI mtp
-```
+![Organisation des caches QSA et MTP](assets/architecture-caches.svg)
 
 ### Protocole de contexte long
 
@@ -201,21 +142,9 @@ Low + MTP, un slot, E5 et projecteur arrêtés. Remplissage à environ 90 % avec
 
 ¹ Minimum sur les deux sessions du profil 128K ; 1 100 Mio durant le test long seul.
 
-```mermaid
-xychart-beta
-    title "Débit de génération à 90 % de remplissage"
-    x-axis ["32K FP16","64K Q8","128K Q4","192K Q4"]
-    y-axis "Tokens/s" 0 --> 140
-    bar [128.51,98.16,84.62,70.42]
-```
+![Débit à contexte long](assets/contexte-long-debit.svg)
 
-```mermaid
-xychart-beta
-    title "Temps de traitement du prompt"
-    x-axis ["32K","64K","128K","192K"]
-    y-axis "Secondes" 0 --> 120
-    line [10.12,20.74,56.41,115.28]
-```
+![Temps de prefill](assets/contexte-long-prefill.svg)
 
 ### Allocation mémoire des quatre caches (Mio)
 
@@ -226,13 +155,7 @@ xychart-beta
 | 128K Q4_0 | 720 | 180 | 72 | 18 | 990 |
 | 192K Q4_0 | 1 080 | 270 | 108 | 27 | 1 485 |
 
-```mermaid
-xychart-beta
-    title "Pic VRAM globale"
-    x-axis ["32K","64K","128K","192K"]
-    y-axis "Mio" 0 --> 24576
-    bar [22653,23086,23223,23729]
-```
+![Occupation mémoire GPU et marge restante](assets/contexte-long-vram.svg)
 
 Le passage de 32K FP16 à 128K Q4_0 ne coûte que 110 Mio supplémentaires pour les quatre caches, mais les buffers de calcul croissent avec le contexte. Le coût du prefill augmente nettement.
 
